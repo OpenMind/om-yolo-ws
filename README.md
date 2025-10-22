@@ -26,7 +26,7 @@ docker run --rm --network host --name yolo-api openmindagi/yolo-detect:v0.1.0
 Replace the **host**, **API key**, and **client id** (optional) as needed.
 
 > The worker connects to:
->  `ws://<YOLO_HOST>/api/core/pi?api_key=<YOLO_API_KEY>&name=worker&client_id=<CLIENT_ID>`
+>  `wss://api-dev.openmind.org/api/core/pi?api_key=<YOUR_API_KEY>&name=worker&client_id=<CLIENT_ID>`
 
 
 
@@ -34,11 +34,12 @@ Replace the **host**, **API key**, and **client id** (optional) as needed.
 
 ```bash
 docker run --rm --name yolo-worker \
-  -e YOLO_HOST=192.168.0.140:3000 \
-  -e YOLO_SCHEME=ws \
-  -e YOLO_API_KEY=<YOUR_TEST_KEY> \
+  -e YOLO_HOST=api-dev.openmind.org \
+  -e YOLO_SCHEME=wss \
+  -e YOLO_API_KEY=<YOUR_API_KEY> \
   -e YOLO_API_URL=http://host.docker.internal:8000/detect \
   -e CLIENT_ID=node_runner \
+  -e CLIENT_NAME=worker \
   openmindagi/yolo-ws-worker:v0.1.0
 
 ```
@@ -50,16 +51,19 @@ docker run --rm --name yolo-worker \
 
 # Start worker on host network; point to 127.0.0.1:8000
 docker run --rm --network host --name yolo-worker \
-  -e YOLO_HOST=192.168.0.140:3000 \
-  -e YOLO_SCHEME=ws \
-  -e YOLO_API_KEY=<YOUR_TEST_KEY> \
+  -e YOLO_HOST=api-dev.openmind.org \
+  -e YOLO_SCHEME=wss \
+  -e YOLO_API_KEY=<YOUR_API_KEY> \
   -e YOLO_API_URL=http://127.0.0.1:8000/detect \
   -e CLIENT_ID=node_runner \
+  -e CLIENT_NAME=worker \
   openmindagi/yolo-ws-worker:v0.1.0
 
 ```
 
 #### Sending jobs (coordinator side)
+
+**You will need the send_yolo_job.py downloaded from this github repo to send job requests to worker**
 
 The coordinator/script can be run from anywhere that can reach the public WS endpoint.
 
@@ -69,8 +73,8 @@ Saves an annotated image locally as `result.png`.
 
 ```bash
 python send_yolo_job.py \
-  --host 192.168.0.140:3000 \
-  --scheme ws \
+  --host api-dev.openmind.org \
+  --scheme wss \
   --api-key <YOUR_TEST_KEY> \
   --image-url https://ultralytics.com/images/bus.jpg \
   --render \
@@ -78,12 +82,16 @@ python send_yolo_job.py \
 
 ```
 
+- You should see an `ACK` from a worker, then a `RESULT`.
 
+- If `--render` is used, the client will save `result.png` locally.
+
+- For JSON-only detections, omit `--render`:
 
 ```bash
 python send_yolo_job.py \
-  --host 192.168.0.140:3000 \
-  --scheme ws \
+  --host api-dev.openmind.org \
+  --scheme wss \
   --api-key <YOUR_TEST_KEY> \
   --image-url https://ultralytics.com/images/bus.jpg
 ```
