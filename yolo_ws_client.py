@@ -1,5 +1,3 @@
-# yolo_ws_client.py
-# pip install websocket-client
 import json
 import logging
 import ssl
@@ -19,10 +17,27 @@ def build_ws_url(
     api_key: Optional[str] = None,
     jwt_token: Optional[str] = None,
     api_key_id: Optional[str] = None,
-    client_name: Optional[str] = None,   # "worker" or "coordinator"
-    client_id: Optional[str] = None,     # optional unique id
+    client_name: Optional[str] = None,  
+    client_id: Optional[str] = None,    
 ) -> str:
-    """Build the WebSocket URL expected by the server."""
+    """Build the WebSocket URL expected by the server.
+
+    Args:
+        host: Host:port or domain for the WS server.
+        scheme: 'wss' for TLS or 'ws' for plaintext.
+        path: WS path (starts with '/'), defaults to '/api/core/pi'.
+        api_key: OpenMind API key, if using API-key auth.
+        jwt_token: (Alt) JWT token when using JWT auth mode.
+        api_key_id: (Alt) API key ID paired with JWT mode.
+        client_name: Optional role name ('coordinator' or 'worker') for server routing.
+        client_id: Optional stable client identifier shown in logs.
+
+    Returns:
+        Fully-qualified WS URL including query string parameters.
+
+    Raises:
+        ValueError: If neither API key nor (jwt_token + api_key_id) are provided.
+    """
     if not path.startswith("/"):
         path = "/" + path
 
@@ -75,6 +90,15 @@ class YoloWSClient:
         backoff_max: float = 8.0,
         verify_tls: bool = True,
     ):
+        """Construct a YoloWSClient and prepare connection parameters.
+
+        Args mirror `build_ws_url` plus:
+            name: Logger suffix (helps distinguish multiple clients).
+            on_info/on_payload/on_close/on_error: Optional callbacks.
+            ping_interval/ping_timeout: Keepalive behavior.
+            backoff_min/backoff_max: Reconnect backoff range.
+            verify_tls: Whether to verify TLS certificates for wss://.
+        """
         self.url = build_ws_url(
             host, scheme,
             path=path,
@@ -102,7 +126,6 @@ class YoloWSClient:
 
         self.log = logging.getLogger(f"yolo_ws_client.{name}")
 
-    # ---------------- public ----------------
 
     def start(self) -> None:
         """Start a background thread that dials and maintains the WS connection."""
@@ -135,10 +158,15 @@ class YoloWSClient:
 
     @property
     def is_open(self) -> bool:
+        """Return True if the WebSocket is currently open; False otherwise."""
         return self._opened.is_set()
 
     def send_json(self, obj: dict) -> None:
-        """Send a JSON message."""
+        """Send a JSON message.
+
+        Raises:
+            RuntimeError: if called before the socket is open.
+        """
         if not self.is_open:
             raise RuntimeError("WebSocket not open. Call wait_until_open() before sending.")
         try:
@@ -149,9 +177,10 @@ class YoloWSClient:
             if self.on_error:
                 self.on_error(e)
 
-    # ---------------- internals ----------------
+
 
     def _run_loop(self) -> None:
+        """Internal worker loop that dials, runs, and reconnects with backoff."""
         backoff = self.backoff_min
         while not self._stop.is_set():
             try:
@@ -183,10 +212,12 @@ class YoloWSClient:
             backoff = min(self.backoff_max, backoff * 2)
 
     def _on_open(self, _ws) -> None:
+        """Callback: connection opened; set the 'opened' flag."""
         self.log.info("connected -> %s", self.url)
         self._opened.set()
 
     def _on_message(self, _ws, msg: str) -> None:
+        """Callback: message received; parse JSON and route to the proper callback."""
         try:
             data = json.loads(msg)
         except Exception:
@@ -210,6 +241,7 @@ class YoloWSClient:
                 self.log.debug("payload: %s", data)
 
     def _on_close(self, _ws, status_code, reason) -> None:
+        """Callback: connection closed; clear 'opened' and forward to on_close if set."""
         self._opened.clear()
         if self.on_close:
             try:
@@ -219,6 +251,7 @@ class YoloWSClient:
         self.log.info("closed: %s %s", status_code, reason)
 
     def _on_error(self, _ws, err) -> None:
+        """Callback: socket error occurred; forward to on_error if set."""
         if self.on_error:
             try:
                 self.on_error(err)

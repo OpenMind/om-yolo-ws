@@ -1,4 +1,3 @@
-# send_yolo_job.py
 import argparse
 import base64
 import logging
@@ -14,10 +13,19 @@ log = logging.getLogger("send_yolo_job")
 
 
 def _now_ms() -> int:
+    """Return current Unix time in milliseconds as an integer."""
     return int(time.time() * 1000)
 
 
 def main():
+    """Parse args, connect via YoloWSClient, send a job, wait for result, and output it.
+
+    Steps:
+      1) Build a yolo_detect request (from --image-url or --image-file).
+      2) Open WS; set up callbacks to capture ACK/result for this request_id.
+      3) Send the job; wait up to --timeout for a matching yolo_result/yolo_error.
+      4) If render=True, save PNG to --out; otherwise log detections JSON.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", required=True, help="WS host:port or domain (e.g. 192.168.0.140:3000)")
     ap.add_argument("--scheme", default="wss", help="wss or ws")
@@ -57,9 +65,11 @@ def main():
     result_holder: dict[str, Optional[dict]] = {"msg": None}
 
     def on_info(m: dict):
+        """Log server info messages (e.g., connection UUID, api_key_id)."""
         log.info("info: %s", m)
 
     def on_payload(m: dict):
+        """Capture ACK/result messages matching our request_id; ignore others."""
         t = m.get("type")
         if t == "yolo_ack" and m.get("request_id") == req_id:
             log.info("ACK: %s", m)
