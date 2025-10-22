@@ -6,7 +6,7 @@ A plug-and-play setup for **remote YOLO detection via WebSockets**.
 1. a **local YOLO HTTP service** (does the actual detection on images)
 2. a **YOLO Worker** (connects out to our public WS endpoint, receives jobs, runs local YOLO, sends results back)
 
-Your team (coordinator) sends jobs over the public WebSocket endpoint. Results (JSON or rendered PNG) come back over the same WS connection.
+The coordinator sends jobs over the public WebSocket endpoint. Results (JSON or rendered PNG) come back over the same WS connection.
 
 ### What you’ll run on the tester machine
 
