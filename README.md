@@ -34,14 +34,13 @@ Replace the **host**, **API key**, and **client id** (optional) as needed.
 
 ```bash
 docker run --rm --name yolo-worker \
-  -e YOLO_HOST=api-dev.openmind.org \
+  -e YOLO_HOST=api.openmind.org \
   -e YOLO_SCHEME=wss \
   -e YOLO_API_KEY=<YOUR_API_KEY> \
   -e YOLO_API_URL=http://host.docker.internal:8000/detect \
-  -e CLIENT_ID=node_runner \
   -e CLIENT_NAME=worker \
+  -e CLIENT_ID=node_runner \
   openmindagi/yolo-ws-worker:v0.1.0
-
 ```
 
 ##### Linux
@@ -50,8 +49,9 @@ docker run --rm --name yolo-worker \
 
 
 # Start worker on host network; point to 127.0.0.1:8000
-docker run --rm --network host --name yolo-worker \
-  -e YOLO_HOST=api-dev.openmind.org \
+# If your YOLO HTTP used --network host above:
+docker run --rm --name yolo-worker \
+  -e YOLO_HOST=api.openmind.org \
   -e YOLO_SCHEME=wss \
   -e YOLO_API_KEY=<YOUR_API_KEY> \
   -e YOLO_API_URL=http://127.0.0.1:8000/detect \
@@ -72,13 +72,17 @@ The coordinator/script can be run from anywhere that can reach the public WS end
 Saves an annotated image locally as `result.png`.
 
 ```bash
+
 python send_yolo_job.py \
-  --host api-dev.openmind.org \
+  --host api.openmind.org \
   --scheme wss \
-  --api-key <YOUR_TEST_KEY> \
+  --api-key <YOUR_API_KEY> \
+  --client-name coordinator \
+  --client-id sender1 \
   --image-url https://ultralytics.com/images/bus.jpg \
   --render \
   --out result.png
+
 
 ```
 
@@ -90,9 +94,11 @@ python send_yolo_job.py \
 
 ```bash
 python send_yolo_job.py \
-  --host api-dev.openmind.org \
+  --host api.openmind.org \
   --scheme wss \
-  --api-key <YOUR_TEST_KEY> \
+  --api-key <YOUR_API_KEY> \
+  --client-name coordinator \
+  --client-id sender1 \
   --image-url https://ultralytics.com/images/bus.jpg
 ```
 
